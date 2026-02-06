@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import httpx
 from fastmcp import Context
 
-from jamfmcp.jamfsdk import ApiClientCredentialsProvider, AsyncJamfProClient
+from jamfmcp.jamfsdk import ApiClientCredentialsProvider, AsyncJamfProClient, UserCredentialsProvider
 from jamfmcp.jamfsdk.clients.pro_api.pagination import FilterField
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,8 @@ class JamfApi:
         server: str | None = None,
         client_id: str | None = None,
         client_secret: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
     ) -> None:
         """
         Initialize the JamfApi client with authentication.
@@ -34,6 +36,9 @@ class JamfApi:
         - JAMF_URL: Jamf Pro server URL
         - JAMF_CLIENT_ID: Client ID for OAuth
         - JAMF_CLIENT_SECRET: Client secret for OAuth
+        - JAMF_USERNAME: Username for basic auth
+        - JAMF_PASSWORD: Password for basic auth
+        - JAMF_AUTH_TYPE: Auth type ("basic" or "client_credentials", default: "basic")
 
         :param server: Jamf Pro server URL
         :type server: str | None
@@ -41,24 +46,45 @@ class JamfApi:
         :type client_id: str | None
         :param client_secret: Client secret for OAuth
         :type client_secret: str | None
+        :param username: Username for basic auth
+        :type username: str | None
+        :param password: Password for basic auth
+        :type password: str | None
         :raises ValueError: If required credentials are missing
         """
         raw_server = server or os.getenv("JAMF_URL")
         if not raw_server:
             raise ValueError("Jamf Pro server URL not provided. Set JAMF_URL environment variable.")
         self.server = self._parse_server_url(raw_server)
-        self.client_id = client_id or os.getenv("JAMF_CLIENT_ID")
-        self.client_secret = client_secret or os.getenv("JAMF_CLIENT_SECRET")
-
-        if not self.client_id or not self.client_secret:
-            raise ValueError(
-                "Client credentials not provided. "
-                "Set JAMF_CLIENT_ID and JAMF_CLIENT_SECRET environment variables."
+        
+        auth_type = os.getenv("JAMF_AUTH_TYPE", "basic")
+        
+        if auth_type == "basic":
+            self.username = username or os.getenv("JAMF_USERNAME")
+            self.password = password or os.getenv("JAMF_PASSWORD")
+            
+            if not self.username or not self.password:
+                raise ValueError(
+                    "Username/Password not provided for basic auth. "
+                    "Set JAMF_USERNAME and JAMF_PASSWORD environment variables."
+                )
+            
+            self.client = AsyncJamfProClient(
+                self.server, UserCredentialsProvider(self.username, self.password)
             )
+        else:
+            self.client_id = client_id or os.getenv("JAMF_CLIENT_ID")
+            self.client_secret = client_secret or os.getenv("JAMF_CLIENT_SECRET")
 
-        self.client = AsyncJamfProClient(
-            self.server, ApiClientCredentialsProvider(self.client_id, self.client_secret)
-        )
+            if not self.client_id or not self.client_secret:
+                raise ValueError(
+                    "Client credentials not provided. "
+                    "Set JAMF_CLIENT_ID and JAMF_CLIENT_SECRET environment variables."
+                )
+
+            self.client = AsyncJamfProClient(
+                self.server, ApiClientCredentialsProvider(self.client_id, self.client_secret)
+            )
 
     @staticmethod
     def _parse_server_url(url: str) -> str:

@@ -1,10 +1,10 @@
 [project]
-name = "jamfmcp"
+name = "iflow-mcp_liquidz00-jamfmcp"
 dynamic = ["version", "readme"]
 description = "An async MCP server for Jamf Pro integration providing computer health analysis"
 keywords = ["jamf", "pro", "jss", "mcp", "mdm", "fastmcp"]
 license = { file = "LICENSE" }
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 authors = [
     {name = "Andrew Lerman", email = "info@liquidzoo.io"}
 ]
